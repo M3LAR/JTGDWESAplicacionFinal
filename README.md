@@ -31,7 +31,7 @@ por FastCGI en `127.0.0.1:9000`.
 
 ## Despliegue en homelab
 
-- URL: `https://final-dwes.m3lar.com`
+- URL: `https://final-dwes.m3lar.dev`
 - PHP-FPM en contenedor; Caddy sirve HTTP y estáticos.
 - MariaDB en el host, escuchando solo en loopback.
 - Código en `/srv/apps/final-dwes/current`.
