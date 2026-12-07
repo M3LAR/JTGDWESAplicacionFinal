@@ -34,8 +34,13 @@ if (isset($_REQUEST['fecha'])) {
     }
 }
 // Si no se ha enviado una fecha, obtenemos la foto de hoy
-else if (empty($_SESSION["REST"]["nasa"]) || $_SESSION["REST"]["nasa"]->getFecha() === null) {
+else if (empty($_SESSION["REST"]["nasa"]) || $_SESSION["REST"]["nasa"]->getFecha() === null || $_SESSION["REST"]["nasa"]->getError()["code"] !== null) {
     $fotoNasa = REST::getFotoDiaNasa(date('Y-m-d'));
+
+    if ($fotoNasa->getError()["code"] !== null) {
+        $fotoNasa = REST::getFotoDiaNasa(date('Y-m-d', strtotime('-1 day')));
+    }
+
     $_SESSION["REST"]["nasa"] = $fotoNasa;
 }
 
