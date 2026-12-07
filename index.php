@@ -15,9 +15,12 @@ $_SESSION["paginaEnCurso"] ??= "inicioPublico";
 // Si no esta inicializada la página anterior, la inicializamos a un array vacio
 $_SESSION["paginaAnterior"] ??= [];
 
-// Comprobamos si se ha enviado un idioma por formulario
-if (!empty($_REQUEST["idioma"])) {
-    setcookie("idioma", $_REQUEST["idioma"], time() + 60*60); // Creamos la cookie enviada con duración de 1 hora
+// Comprobamos si se ha enviado un idioma por formulario.
+// No usar $_REQUEST: también incluye cookies y reentraría en el bloque
+// en cada petición cuando la cookie idioma ya existe.
+$idiomaSolicitado = $_POST["idioma"] ?? $_GET["idioma"] ?? null;
+if ($idiomaSolicitado !== null && $idiomaSolicitado !== "") {
+    setcookie("idioma", $idiomaSolicitado, time() + 60*60); // Creamos la cookie enviada con duración de 1 hora
     header("Location: " . $_SERVER["PHP_SELF"]); // Recargamos la página para que la cookie esté disponible
     exit;
 }
