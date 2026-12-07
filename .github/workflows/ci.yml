@@ -24,8 +24,11 @@ jobs:
       - name: Construir imagen PHP-FPM
         run: docker build --pull -t final-dwes-php:ci .
 
-      - name: Validar pdo_mysql
-        run: docker run --rm final-dwes-php:ci php -m | grep -qx pdo_mysql
+      - name: Validar extensiones
+        run: |
+          set -euo pipefail
+          docker run --rm final-dwes-php:ci php -m | grep -qx pdo_mysql
+          docker run --rm final-dwes-php:ci php -m | grep -qx intl
 
       - name: Validar sintaxis PHP
         run: |
