@@ -20,6 +20,6 @@ CREATE Table IF NOT EXISTS T02_Departamento(
     T02_FechaBajaDepartamento DATETIME
 );
 
-CREATE USER IF NOT EXISTS 'userJTGDWESAplicacionFinal'@'%' IDENTIFIED BY 'paso';
-GRANT ALL PRIVILEGES ON DBJTGDWESAplicacionFinal.* TO 'userJTGDWESAplicacionFinal'@'%';
+CREATE USER IF NOT EXISTS 'userJTGDWESAplicacionFinal'@'127.0.0.1' IDENTIFIED BY 'paso';
+GRANT ALL PRIVILEGES ON DBJTGDWESAplicacionFinal.* TO 'userJTGDWESAplicacionFinal'@'127.0.0.1';
 FLUSH PRIVILEGES;

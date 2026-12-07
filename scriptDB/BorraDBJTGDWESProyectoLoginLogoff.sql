@@ -1,3 +1,4 @@
+DROP USER IF EXISTS 'userJTGDWESAplicacionFinal'@'127.0.0.1';
 DROP USER IF EXISTS 'userJTGDWESAplicacionFinal'@'%';
 
 DROP DATABASE if EXISTS DBJTGDWESAplicacionFinal;
