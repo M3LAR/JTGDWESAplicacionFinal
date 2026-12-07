@@ -1,0 +1,8 @@
+.git
+.github
+.vscode
+doc/
+scriptDB/
+*.md
+Dockerfile
+.dockerignore
