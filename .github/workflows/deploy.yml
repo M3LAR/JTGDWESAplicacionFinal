@@ -1,0 +1,207 @@
+name: Deploy JTGDWESAplicacionFinal
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: deploy-final-dwes
+  cancel-in-progress: false
+
+env:
+  PHP_IMAGE: m3lar/final-dwes-php
+  APP_URL: https://final-dwes.m3lar.com
+
+jobs:
+  changes:
+    name: Detectar cambios de runtime
+    runs-on: ubuntu-latest
+    outputs:
+      runtime: ${{ steps.filter.outputs.runtime }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - id: filter
+        name: Detectar Dockerfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="${{ github.event.before }}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            BASE="$(git rev-parse HEAD^ 2>/dev/null || true)"
+          fi
+
+          if [ -z "$BASE" ]; then
+            runtime=true
+          elif git diff --name-only "$BASE" "$GITHUB_SHA" | grep -Eq '^(Dockerfile|\.dockerignore|docker/)'; then
+            runtime=true
+          else
+            runtime=false
+          fi
+
+          echo "runtime=${runtime}" >> "$GITHUB_OUTPUT"
+
+  runtime:
+    name: Build PHP-FPM
+    needs: changes
+    if: needs.changes.outputs.runtime == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Construir imagen
+        run: |
+          docker build \
+            --pull \
+            --build-arg VERSION="${GITHUB_SHA}" \
+            --build-arg REVISION="${GITHUB_SHA}" \
+            -t "${PHP_IMAGE}:${GITHUB_SHA}" \
+            .
+
+      - name: Validar imagen
+        run: |
+          set -euo pipefail
+          docker run --rm "${PHP_IMAGE}:${GITHUB_SHA}" php -v
+          docker run --rm "${PHP_IMAGE}:${GITHUB_SHA}" php -m | grep -qx pdo_mysql
+
+      - name: Preparar artifact
+        run: |
+          set -euo pipefail
+          mkdir -p deploy-artifact
+          docker save "${PHP_IMAGE}:${GITHUB_SHA}" -o deploy-artifact/image.tar
+          printf '%s\n' "${PHP_IMAGE}:${GITHUB_SHA}" > deploy-artifact/image.tag
+          test -s deploy-artifact/image.tar
+          test -s deploy-artifact/image.tag
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: final-dwes-runtime
+          path: deploy-artifact/
+          retention-days: 3
+          compression-level: 1
+          if-no-files-found: error
+
+  code:
+    name: Empaquetar código
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Crear site.tar
+        run: |
+          set -euo pipefail
+          mkdir -p deploy-artifact
+          tar \
+            --exclude=.git \
+            --exclude=.github \
+            --exclude=Dockerfile \
+            --exclude=.dockerignore \
+            --exclude=README.md \
+            --exclude=deploy-artifact \
+            -cf deploy-artifact/site.tar .
+          test -s deploy-artifact/site.tar
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: final-dwes-code
+          path: deploy-artifact/
+          retention-days: 3
+          compression-level: 1
+          if-no-files-found: error
+
+  deploy:
+    name: Desplegar en homelab
+    needs: [changes, code, runtime]
+    if: |
+      always() &&
+      needs.changes.result == 'success' &&
+      needs.code.result == 'success' &&
+      (needs.runtime.result == 'success' || needs.runtime.result == 'skipped')
+    runs-on: [self-hosted, homelab]
+    timeout-minutes: 20
+    steps:
+      - name: Descargar artifact de código
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ARTIFACT_ID="$(curl -fsSL \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(a["id"] for a in d["artifacts"] if a["name"] == "final-dwes-code"))')"
+          curl -fsSL \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" \
+            -o code.zip
+          rm -rf code-artifact
+          mkdir -p code-artifact
+          python3 -m zipfile -e code.zip code-artifact
+          test -s code-artifact/site.tar
+
+      - name: Desplegar runtime si cambió
+        if: needs.changes.outputs.runtime == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ARTIFACT_ID="$(curl -fsSL \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(a["id"] for a in d["artifacts"] if a["name"] == "final-dwes-runtime"))')"
+          curl -fsSL \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" \
+            -o runtime.zip
+          rm -rf runtime-artifact
+          mkdir -p runtime-artifact
+          python3 -m zipfile -e runtime.zip runtime-artifact
+          test -s runtime-artifact/image.tar
+          test -s runtime-artifact/image.tag
+
+          STAGE=/var/lib/deploy/incoming/final-dwes-runtime
+          test -f "$STAGE/.deploy.lock"
+          exec 9<>"$STAGE/.deploy.lock"
+          flock 9
+          cp runtime-artifact/image.tar "$STAGE/image.tar"
+          cp runtime-artifact/image.tag "$STAGE/image.tag"
+          chmod 600 "$STAGE/image.tar" "$STAGE/image.tag"
+          flock -u 9
+          systemctl start deploy@final-dwes-runtime.service
+
+      - name: Desplegar código
+        run: |
+          set -euo pipefail
+          STAGE=/var/lib/deploy/incoming/final-dwes
+          test -f "$STAGE/.deploy.lock"
+          exec 9<>"$STAGE/.deploy.lock"
+          flock 9
+          cp code-artifact/site.tar "$STAGE/site.tar"
+          chmod 600 "$STAGE/site.tar"
+          flock -u 9
+          systemctl start deploy@final-dwes.service
+
+      - name: Comprobar sitio
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 30); do
+            CODE="$(curl -s -o /dev/null -w '%{http_code}' "${APP_URL}/" || true)"
+            if [ "$CODE" = "200" ] || [ "$CODE" = "302" ]; then
+              break
+            fi
+            sleep 2
+          done
+          test "$CODE" = "200" -o "$CODE" = "302"
+          echo "final-dwes: ${CODE}"

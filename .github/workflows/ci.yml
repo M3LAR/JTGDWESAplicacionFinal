@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [developerJTG, master]
+  pull_request:
+    branches: [developerJTG, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-jtgdwes-aplicacionfinal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: PHP y runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Construir imagen PHP-FPM
+        run: docker build --pull -t final-dwes-php:ci .
+
+      - name: Validar pdo_mysql
+        run: docker run --rm final-dwes-php:ci php -m | grep -qx pdo_mysql
+
+      - name: Validar sintaxis PHP
+        run: |
+          docker run --rm \
+            -v "$PWD":/app \
+            -w /app \
+            final-dwes-php:ci \
+            sh -lc 'find . -type f -name "*.php" -print0 | xargs -0 -r -n1 php -l'
