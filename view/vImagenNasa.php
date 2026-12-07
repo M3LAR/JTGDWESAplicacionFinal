@@ -5,14 +5,6 @@
 
     <img src="<?= $avImagenNasa["urlImagen"] ?>" alt="<?= $avImagenNasa["titulo"] ?>">
 
-    <?php if (!empty($avImagenNasa["urlImagenHd"])): ?>
-        <p>
-            <a href="<?= $avImagenNasa["urlImagenHd"] ?>" target="_blank">
-                Ver imagen en HD
-            </a>
-        </p>
-    <?php endif; ?>
-
     <p><?= $avImagenNasa["explicacion"] ?></p>
 
     <?php if (!empty($avImagenNasa["copyright"])): ?>
