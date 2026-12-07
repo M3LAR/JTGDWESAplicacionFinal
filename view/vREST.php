@@ -15,7 +15,7 @@
             </div>
         <?php else: ?>
             <figure>
-                <img src="<?= $fotoNasa->getUrl() ?>" alt="" width="100%">
+                <img src="<?= $fotoNasa->getImagen() ?>" alt="" width="100%">
             </figure>
             <form action="" method="post" style="margin: 15px 50px;">
                 <input type="submit" value="Ver en detalle" name="detalleNasa">

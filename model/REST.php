@@ -20,14 +20,24 @@ class REST {
      * @return ImagenNasa Objeto con la imagen o el error producido
      */
     public static function getFotoDiaNasa(string $fecha, int $numIntentos = 0) {
-        // Inicializamos una sesión cURL con la URL de la API de NASA, incluyendo la fecha y la clave de API.
-        $curl = curl_init("https://api.nasa.gov/planetary/apod?date=$fecha&api_key=".NASA_KEY);
+        // Nueva API de APOD: fecha legacy YYMMDD, sin api_key.
+        $fechaCodigo = date('ymd', strtotime($fecha));
+        $curl = curl_init("https://science.nasa.gov/wp-json/wp/v2/apod-basic/{$fechaCodigo}");
 
         // Configuramos cURL para que devuelva la respuesta como una cadena porque por defecto cURL imprime la respuesta directamente.
         curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
 
         $respuesta = curl_exec($curl); // Ejecutamos la solicitud cURL y obtenemos la respuesta.
         $datos = json_decode($respuesta, true); // Decodificamos la respuesta JSON en un array asociativo.
+
+        // Si NASA devuelve null, HTML o un error sin datos, no construir ImagenNasa.
+        if (!is_array($datos) || empty($datos['date'])) {
+            return new ImagenNasa(
+                fecha: $fecha,
+                code: 503,
+                msg: 'No se pudo obtener la imagen de la NASA.'
+            );
+        }
 
         // comprobamos si ha habido un error en la solicitud cURL
         if (curl_errno($curl)) {
@@ -53,9 +63,8 @@ class REST {
 
         return new ImagenNasa( // Si no hay errores, devolvemos la imagen con los datos obtenidos
             fecha: $datos['date'],
-            titulo: $datos['title'],
-            url: $datos['url'] ?? "",
-            hdurl: $datos['hdurl'] ?? null,
+            titulo: $datos['title'] ?? '',
+            imagen: $datos['hdurl'] ?? "",
             explicacion: $datos['explanation'] ?? "",
             copyright: $datos['copyright'] ?? "N/A"
         );

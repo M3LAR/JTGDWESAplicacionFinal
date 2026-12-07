@@ -29,8 +29,7 @@ if (isset($_REQUEST['detalleNasa'])) {
 $avImagenNasa = [
     "fecha" => $_SESSION["REST"]["nasa"]->getFecha(),
     "titulo" => $_SESSION["REST"]["nasa"]->getTitulo(),
-    "urlImagen" => $_SESSION["REST"]["nasa"]->getUrl(),
-    "urlImagenHd" => $_SESSION["REST"]["nasa"]->getHdurl(),
+    "urlImagen" => $_SESSION["REST"]["nasa"]->getImagen(),
     "explicacion" => $_SESSION["REST"]["nasa"]->getExplicacion(),
     "copyright" => $_SESSION["REST"]["nasa"]->getCopyright(),
 ];

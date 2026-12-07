@@ -9,8 +9,7 @@
 class ImagenNasa {
     private string $fecha;
     private ?string $titulo;
-    private ?string $url;
-    private ?string $hdurl;
+    private ?string $imagen;
     private ?string $explicacion;
     private ?string $copyright;
     private ?array $error;
@@ -19,18 +18,16 @@ class ImagenNasa {
      *
      * @param string $fecha La fecha de la imagen.
      * @param string|null $titulo El título de la imagen.
-     * @param string|null $url La URL de la imagen.
-     * @param string|null $hdurl La URL de la imagen en alta definición.
+     * @param string|null $imagen La URL de la imagen.
      * @param string|null $explicacion La explicación de la imagen.
      * @param string|null $copyright El copyright de la imagen.
      * @param int|null $code El código de error si existe.
      * @param string|null $msg El mensaje de error si existe.
      */
-    public function __construct($fecha, $titulo = null, $url = null, $hdurl = null, $explicacion = null, $copyright = null, $code = null, $msg = null) {
+    public function __construct($fecha, $titulo = null, $imagen = null, $explicacion = null, $copyright = null, $code = null, $msg = null) {
         $this->fecha = $fecha;
         $this->titulo = $titulo;
-        $this->url = $url;
-        $this->hdurl = $hdurl;
+        $this->imagen = $imagen;
         $this->explicacion = $explicacion;
         $this->copyright = $copyright;
         $this->error = [
@@ -59,16 +56,8 @@ class ImagenNasa {
      *
      * @return string|null La URL de la imagen.
      */
-    public function getUrl() {
-        return $this->url;
-    }
-
-    /** Obtiene la URL de la imagen en alta definición.
-     *
-     * @return string|null La URL de la imagen en alta definición.
-     */
-    public function getHdurl() {
-        return $this->hdurl;
+    public function getImagen() {
+        return $this->imagen;
     }
 
     /** Obtiene la explicación de la imagen.
